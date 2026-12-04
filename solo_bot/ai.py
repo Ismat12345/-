@@ -169,6 +169,8 @@ AI_MODE = os.getenv("AI_MODE", "api").lower()  # api = API kaliti, pro = Claude 
 PRO_MODEL = os.getenv("PRO_MODEL", "sonnet")
 CLAUDE_BIN = os.getenv("CLAUDE_BIN", "claude")
 BOT_DIR = Path(__file__).resolve().parent
+TOOL_NAMES = ["get_overview", "add_log", "complete_quest", "add_quest", "add_trait",
+              "adjust_stat", "create_panel", "update_panel_field"]
 
 
 class SystemAI:
@@ -207,9 +209,13 @@ class SystemAI:
             "--tools", "",                       # server buyruqlari (Bash, fayllar) o'chiq
             "--mcp-config", mcp_config,
             "--strict-mcp-config",
-            "--allowedTools", "mcp__tizim",      # faqat Tizim vositalari
+            # faqat Tizim vositalari; boshqasi so'ralmasdan rad etiladi (ruxsat kutib osilib qolmaydi)
+            "--allowedTools", ",".join(f"mcp__tizim__{n}" for n in TOOL_NAMES),
+            "--permission-mode", "dontAsk",
             "--no-session-persistence",
         ]
+        if os.getenv("PRO_DEBUG_FILE"):
+            cmd += ["--debug-file", os.environ["PRO_DEBUG_FILE"]]
         try:
             # API kaliti bo'lsa, Claude Code obuna o'rniga uni ishlatib yuboradi, shuning uchun olib tashlanadi.
             env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
