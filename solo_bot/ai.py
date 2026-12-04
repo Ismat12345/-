@@ -1,5 +1,6 @@
 """Claude bilan suhbat: "Tizim" o'yinchining ma'lumotlarini vositalar (tools) orqali o'qiydi va yangilaydi."""
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from anthropic import beta_async_tool
 
 from db import STATS, Store
 
+log = logging.getLogger(__name__)
 MODEL = os.getenv("CLAUDE_MODEL", "claude-opus-5-5")
 PROFILE_PATH = Path(__file__).with_name("profile.md")
 
@@ -178,7 +180,8 @@ class SystemAI:
         except anthropic.RateLimitError:
             return "[TIZIM] Juda ko'p so'rov. Bir daqiqadan keyin qayta yozing."
         except anthropic.APIStatusError as e:
-            return f"[TIZIM] Claude xatosi ({e.status_code}). Keyinroq urinib ko'ring."
+            log.error("Claude API xatosi %s: %s", e.status_code, e.message)
+            return f"[TIZIM] Claude xatosi ({e.status_code}): {e.message[:300]}"
         except anthropic.APIConnectionError:
             return "[TIZIM] Claude bilan aloqa yo'q. Internetni tekshiring."
 
