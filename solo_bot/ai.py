@@ -214,6 +214,7 @@ class SystemAI:
             # API kaliti bo'lsa, Claude Code obuna o'rniga uni ishlatib yuboradi, shuning uchun olib tashlanadi.
             env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
             env["DISABLE_AUTOUPDATER"] = "1"  # o'rnatilgan versiya o'zgarmasin
+            env.setdefault("MCP_TIMEOUT", "60000")  # sekin serverda Tizim vositalari ishga tushishiga vaqt
             proc = await asyncio.create_subprocess_exec(
                 *cmd, cwd=str(BOT_DIR), env=env, stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
