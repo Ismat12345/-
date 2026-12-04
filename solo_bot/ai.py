@@ -34,6 +34,13 @@ O'yinchi haqida (profil):
 """
 
 
+def fallback_args(model: str) -> dict:
+    """Xavfsizlik filtri rad etsa, so'rov boshqa modelda qayta bajariladi. Haiku'da bu imkoniyat yo'q."""
+    if model.startswith("claude-haiku"):
+        return {}
+    return {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+
+
 def load_profile() -> str:
     return PROFILE_PATH.read_text(encoding="utf-8") if PROFILE_PATH.exists() else "(profil hali yozilmagan)"
 
@@ -170,10 +177,8 @@ class SystemAI:
             tools=build_tools(self.store, user_id),
             messages=history + [{"role": "user", "content": text}],
             output_config={"effort": "medium"},
-            # Xavfsizlik filtri rad etsa, so'rov boshqa modelda avtomatik qayta bajariladi.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
             max_iterations=10,
+            **fallback_args(MODEL),
         )
         try:
             final = await runner.until_done()
