@@ -57,6 +57,14 @@ Oddiy xabar bilan ham panelni o'zgartirish mumkin: *"Moliya panelida kredit qold
 
 **Doimiy ishlashi uchun:** bot kompyuter yoqiq turganda ishlaydi. 24/7 kerak bo'lsa, arzon VPS yoki Raspberry Pi'da `systemd` xizmati qilib ishga tushiring.
 
+## Pro rejim (Claude Pro obunasi orqali)
+
+`.env` da `AI_MODE=pro` bo'lsa, bot Claude'ga API kaliti emas, **Claude Code** (`claude -p`) orqali murojaat qiladi va Pro obunangiz limitidan foydalanadi. Tizim vositalari Claude Code'ga `mcp_server.py` (MCP server) orqali beriladi; Claude Code'ning serverdagi buyruq va fayl vositalari o'chirilgan (`--tools ""`), faqat Tizim vositalari ruxsat etilgan.
+
+Kerak: Claude Code o'rnatilgan bo'lishi va `claude setup-token` bergan token `.env` dagi `CLAUDE_CODE_OAUTH_TOKEN` ga yozilishi. Limit claude.ai'dagi suhbatlaringiz bilan umumiy. Bot faqat egasiga javob beradi; uni boshqalarga ochmang.
+
+Rejimni almashtirish: `.env` da `AI_MODE=api` yoki `AI_MODE=pro`, keyin `systemctl restart solobot`.
+
 ## Claude qanday ulangan
 
 `ai.py` Anthropic Python SDK'ning **tool runner**'idan foydalanadi: Claude javob berishdan oldin kerakli vositalarni o'zi chaqiradi (holatni o'qiydi, yozuv qo'shadi, panel yaratadi), SDK esa siklni boshqaradi. Model `claude-opus-5-5` (`.env` dagi `CLAUDE_MODEL` bilan almashtirsa bo'ladi). Xavfsizlik filtri so'rovni rad etsa, server uni zaxira modelda avtomatik qayta bajaradi (`fallbacks="default"`). Suhbat tarixidan oxirgi 20 ta xabar yuboriladi.

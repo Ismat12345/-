@@ -1,7 +1,9 @@
 """Claude bilan suhbat: "Tizim" o'yinchining ma'lumotlarini vositalar (tools) orqali o'qiydi va yangilaydi."""
+import asyncio
 import json
 import logging
 import os
+import sys
 from pathlib import Path
 
 import anthropic
@@ -163,12 +165,71 @@ def build_tools(store: Store, user_id: int) -> list:
     return [get_overview, add_log, complete_quest, add_quest, add_trait, adjust_stat, create_panel, update_panel_field]
 
 
+AI_MODE = os.getenv("AI_MODE", "api").lower()  # api = API kaliti, pro = Claude Pro obunasi (Claude Code orqali)
+PRO_MODEL = os.getenv("PRO_MODEL", "sonnet")
+CLAUDE_BIN = os.getenv("CLAUDE_BIN", "claude")
+BOT_DIR = Path(__file__).resolve().parent
+
+
 class SystemAI:
     def __init__(self, store: Store):
         self.store = store
-        self.client = anthropic.AsyncAnthropic()  # ANTHROPIC_API_KEY muhit o'zgaruvchisidan
+        self.client = anthropic.AsyncAnthropic() if AI_MODE == "api" else None
 
     async def ask(self, user_id: int, text: str, remember: bool = True) -> str:
+        if AI_MODE == "pro":
+            reply = await self.ask_pro(user_id, text)
+        else:
+            reply = await self.ask_api(user_id, text)
+        if remember and not reply.startswith("[TIZIM] Xato"):
+            self.store.add_history(user_id, "user", text)
+            self.store.add_history(user_id, "assistant", reply)
+        return reply
+
+    async def ask_pro(self, user_id: int, text: str) -> str:
+        """Claude Code (claude -p) orqali, Pro obunasi limitidan."""
+        history = self.store.history(user_id, 20)
+        convo = "\n\n".join(f"{'O`yinchi' if m['role'] == 'user' else 'Tizim'}: {m['content']}" for m in history)
+        prompt = (f"Oldingi suhbat:\n{convo}\n\n" if convo else "") + f"O'yinchining yangi xabari:\n{text}"
+        mcp_config = json.dumps({"mcpServers": {"tizim": {
+            "command": sys.executable,
+            "args": [str(BOT_DIR / "mcp_server.py"), str(user_id)],
+            "cwd": str(BOT_DIR),
+        }}})
+        cmd = [
+            CLAUDE_BIN, "-p", prompt,
+            "--output-format", "json",
+            "--model", PRO_MODEL,
+            "--system-prompt", SYSTEM_TEMPLATE.format(profile=load_profile()),
+            "--tools", "",                       # server buyruqlari (Bash, fayllar) o'chiq
+            "--mcp-config", mcp_config,
+            "--strict-mcp-config",
+            "--allowedTools", "mcp__tizim",      # faqat Tizim vositalari
+            "--no-session-persistence",
+        ]
+        try:
+            # API kaliti bo'lsa, Claude Code obuna o'rniga uni ishlatib yuboradi, shuning uchun olib tashlanadi.
+            env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+            proc = await asyncio.create_subprocess_exec(
+                *cmd, cwd=str(BOT_DIR), env=env, stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, err = await asyncio.wait_for(proc.communicate(), timeout=300)
+        except FileNotFoundError:
+            return f"[TIZIM] Xato: '{CLAUDE_BIN}' topilmadi. Claude Code o'rnatilganini tekshiring."
+        except asyncio.TimeoutError:
+            proc.kill()
+            return "[TIZIM] Xato: javob 5 daqiqada kelmadi."
+        try:
+            data = json.loads(out.decode())
+        except json.JSONDecodeError:
+            log.error("Claude Code xatosi (kod %s): %s %s", proc.returncode, out.decode()[-500:], err.decode()[-500:])
+            return f"[TIZIM] Xato: Claude Code ishlamadi. {(err or out).decode()[-300:]}"
+        if data.get("is_error"):
+            log.error("Claude Code xatosi: %s", data)
+            return f"[TIZIM] Xato: {str(data.get('result') or data.get('subtype'))[:300]}"
+        return (data.get("result") or "").strip() or "[TIZIM] Bajarildi."
+
+    async def ask_api(self, user_id: int, text: str) -> str:
         history = self.store.history(user_id, 20)
         runner = self.client.beta.messages.tool_runner(
             model=MODEL,
@@ -183,17 +244,13 @@ class SystemAI:
         try:
             final = await runner.until_done()
         except anthropic.RateLimitError:
-            return "[TIZIM] Juda ko'p so'rov. Bir daqiqadan keyin qayta yozing."
+            return "[TIZIM] Xato: juda ko'p so'rov. Bir daqiqadan keyin qayta yozing."
         except anthropic.APIStatusError as e:
             log.error("Claude API xatosi %s: %s", e.status_code, e.message)
-            return f"[TIZIM] Claude xatosi ({e.status_code}): {e.message[:300]}"
+            return f"[TIZIM] Xato ({e.status_code}): {e.message[:300]}"
         except anthropic.APIConnectionError:
-            return "[TIZIM] Claude bilan aloqa yo'q. Internetni tekshiring."
+            return "[TIZIM] Xato: Claude bilan aloqa yo'q. Internetni tekshiring."
 
         if final.stop_reason == "refusal":
             return "[TIZIM] Bu so'rovga javob bera olmayman. Savolni boshqacha bering."
-        reply = "\n".join(b.text for b in final.content if b.type == "text").strip() or "[TIZIM] Bajarildi."
-        if remember:
-            self.store.add_history(user_id, "user", text)
-            self.store.add_history(user_id, "assistant", reply)
-        return reply
+        return "\n".join(b.text for b in final.content if b.type == "text").strip() or "[TIZIM] Bajarildi."
