@@ -259,7 +259,7 @@ async def evening(context: ContextTypes.DEFAULT_TYPE):
 
 
 def main():
-    app = Application.builder().token(TOKEN).build()
+    app = Application.builder().token(TOKEN).concurrent_updates(True).build()  # Claude javobi kutilayotganda buyruqlar bloklanmasin
     for name, fn in [("start", cmd_start), ("help", cmd_help), ("status", cmd_status), ("quests", cmd_quests),
                      ("done", cmd_done), ("addquest", cmd_addquest), ("log", cmd_log), ("strong", cmd_strong),
                      ("weak", cmd_weak), ("forget", cmd_forget), ("panels", cmd_panels), ("panel", cmd_panel),
