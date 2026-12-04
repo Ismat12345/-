@@ -177,6 +177,9 @@ class SystemAI:
         self.client = anthropic.AsyncAnthropic() if AI_MODE == "api" else None
 
     async def ask(self, user_id: int, text: str, remember: bool = True) -> str:
+        if AI_MODE == "off":
+            return ("[TIZIM] Claude hozir o'chiq. Buyruqlar ishlaydi: /status, /quests, /done, /log, /addquest.\n"
+                    "Kunlik yozuv uchun: /log " + text[:200])
         if AI_MODE == "pro":
             reply = await self.ask_pro(user_id, text)
         else:
