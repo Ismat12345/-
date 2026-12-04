@@ -15,6 +15,7 @@ from db import STAT_NAMES, STATS, Store
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # so'rov URL'larida bot tokeni bor, logga yozilmasin
 
 TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
 OWNER_ID = int(os.environ["OWNER_TELEGRAM_ID"])  # bot faqat egasiga javob beradi
